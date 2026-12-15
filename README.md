@@ -15,12 +15,14 @@ WORKLY is a full-stack collaborative project and task management web application
 - [Architecture & Repository Structure](#architecture--repository-structure)
 - [Prerequisites](#prerequisites)
 - [Manual Local Setup](#manual-local-setup)
-  - [1. Database Setup (Repository Root)](#1-database-setup-repository-root)
-  - [2. Environment Configuration](#2-environment-configuration)
-  - [3. Backend Startup (`backend/`)](#3-backend-startup-backend)
-  - [4. Frontend Startup (`frontend/`)](#4-frontend-startup-frontend)
+  - [1. Clone the Repository](#1-clone-the-repository)
+  - [2. Database Setup (Repository Root)](#2-database-setup-repository-root)
+  - [3. Environment Configuration](#3-environment-configuration)
+  - [4. Backend Startup (`backend/`)](#4-backend-startup-backend)
+  - [5. Frontend Startup (`frontend/`)](#5-frontend-startup-frontend)
 - [Local URLs & Relevant Configuration](#local-urls--relevant-configuration)
 - [Test & Build Commands](#test--build-commands)
+- [Troubleshooting](#troubleshooting)
 - [Authentication & Security Overview](#authentication--security-overview)
 - [Current MVP Limitations](#current-mvp-limitations)
 - [Additional Documentation](#additional-documentation)
@@ -57,7 +59,7 @@ WORKLY is a full-stack collaborative project and task management web application
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19 (`^19.1.0`), TypeScript (`~5.8.3`), Vite, Tailwind CSS v4 (`@tailwindcss/vite`), React Router (`^7.5.2`) |
+| **Frontend** | React 19 (`^19.1.0`), TypeScript (`~5.8.3`), Vite (`7.3.8` via `@vitejs/plugin-react`), Tailwind CSS v4 (`@tailwindcss/vite`), React Router (`react-router-dom` `^7.5.2`) |
 | **Backend** | Java 21, Spring Boot `3.5.16` (Web, Security, Data JPA, Validation, Actuator), JJWT `0.12.6` |
 | **Database** | PostgreSQL 16+ (5 relational tables in `database/schema.sql`, validated by Hibernate `ddl-auto: validate`) |
 | **Tooling** | Apache Maven, npm, ESLint `^9.25.1` |
@@ -121,8 +123,20 @@ Install the following before setting up WORKLY locally:
 
 - **Java Development Kit (JDK) 21** (configured in `backend/pom.xml` via `<java.version>21</java.version>`)
 - **Apache Maven 3.9+** (no Maven wrapper is included; use a system `mvn` installation)
-- **Node.js (LTS) & npm** (for running Vite, TypeScript, ESLint, and frontend builds)
+- **Node.js (`^20.19.0` or `>=22.12.0` LTS) & npm** (required by Vite `7.3.8` in `frontend/package-lock.json` for running the dev server, TypeScript, ESLint, and builds)
 - **PostgreSQL 16+** (uses built-in `gen_random_uuid()` and relational constraints defined in `database/schema.sql`)
+
+Verify your local toolchain before continuing:
+
+```bash
+java -version
+mvn -version
+node -v
+npm -v
+psql --version
+```
+
+> **Windows note:** If `psql` is not recognized, add your PostgreSQL `bin` directory (for example `C:\Program Files\PostgreSQL\16\bin`) to your `PATH`, or use PostgreSQL's **SQL Shell (psql)** / **pgAdmin** for the database steps below.
 
 ---
 
@@ -132,23 +146,57 @@ This repository does **not** include a `docker-compose.yml` or `Dockerfile`. Set
 
 > Pay close attention to the working directory for each step: commands are marked for **repository root**, **`backend/`**, or **`frontend/`**.
 
-### 1. Database Setup (Repository Root)
-
-1. Start your local PostgreSQL 16+ service.
-2. Create a database (for example `workly`) and a database role/user with privileges on that database.
-3. Run `database/schema.sql` manually from the **repository root** (`Workly/`):
+### 1. Clone the Repository
 
 ```bash
-# Run from the repository root (Workly/)
-createdb -U <db_user> workly
-psql -U <db_user> -d workly -f database/schema.sql
+git clone https://github.com/padmanaban-mu/CodeAlpha_Workly.git
+cd CodeAlpha_Workly
+```
+
+*(Instructions below refer to this cloned folder—or your local `Workly/` directory—as the **repository root**.)*
+
+---
+
+### 2. Database Setup (Repository Root)
+
+1. Start your local PostgreSQL 16+ service (for example via **Services** / `services.msc` on Windows, `brew services start postgresql@16` on macOS, or `sudo systemctl start postgresql` on Linux).
+2. Connect as the `postgres` superuser to create the application role (`workly_app`, which matches the default `DB_USERNAME` in `application.yml`) and the `workly` database **owned by that role**.
+
+> Making `workly_app` the database owner ensures PostgreSQL 16+ grants it `CREATE` privileges on the `public` schema when importing `database/schema.sql`.
+
+**macOS / Linux (`bash` / `zsh`):**
+
+```bash
+# Run as a superuser (for example postgres)
+psql -U postgres -c "CREATE ROLE workly_app WITH LOGIN PASSWORD '<your_postgres_password>';"
+psql -U postgres -c "CREATE DATABASE workly OWNER workly_app;"
+```
+
+**Windows (PowerShell or SQL Shell `psql`):**
+
+```powershell
+psql -U postgres -h localhost -c "CREATE ROLE workly_app WITH LOGIN PASSWORD '<your_postgres_password>';"
+psql -U postgres -h localhost -c "CREATE DATABASE workly OWNER workly_app;"
+```
+
+3. Import `database/schema.sql` from the **repository root**:
+
+```bash
+# Run from the repository root
+psql -h localhost -U workly_app -d workly -f database/schema.sql
+```
+
+4. *(Optional)* Verify that all 5 core tables exist:
+
+```bash
+psql -h localhost -U workly_app -d workly -c "\dt"
 ```
 
 This creates the 5 core tables (`users`, `projects`, `project_members`, `tasks`, `comments`), indexes, check constraints, and foreign keys. Hibernate runs with `ddl-auto: validate` and `spring.sql.init.mode: never`, so it verifies the schema on startup without creating or altering tables.
 
 ---
 
-### 2. Environment Configuration
+### 3. Environment Configuration
 
 Never commit real credentials, passwords, or JWT signing keys. Sample templates are provided in:
 - [backend/src/main/resources/application-example.yml](backend/src/main/resources/application-example.yml)
@@ -161,15 +209,26 @@ Never commit real credentials, passwords, or JWT signing keys. Sample templates 
 | Variable | Required | Default in `application.yml` | Notes |
 | :--- | :--- | :--- | :--- |
 | `DB_URL` | Optional | `jdbc:postgresql://localhost:5432/workly` | PostgreSQL JDBC URL matching your created database |
-| `DB_USERNAME` | Optional | `workly_app` | PostgreSQL user with access to the `workly` schema |
+| `DB_USERNAME` | Optional | `workly_app` | PostgreSQL user with ownership/privileges on the `workly` database |
 | `DB_PASSWORD` | **Yes** | *(empty)* | Password for `DB_USERNAME` |
-| `JWT_SECRET` | **Yes** | *(empty)* | HMAC-SHA256 signing secret (at least 32 bytes / 256 bits) |
+| `JWT_SECRET` | **Yes** | *(empty)* | HMAC-SHA256 signing secret (at least 32 UTF-8 bytes / 256 bits) |
+| `JWT_EXPIRATION_SECONDS` | Optional | `86400` | JWT lifetime in seconds (default 24 hours) |
 | `COOKIE_SECURE` | Local dev override | `true` | **Must be set to `false` for local `http://localhost` development** (keep `true` for HTTPS) |
 | `COOKIE_SAME_SITE` | Optional | `Lax` | `SameSite` attribute for `workly_token` and `XSRF-TOKEN` cookies |
 | `CORS_ALLOWED_ORIGINS` | Optional | `http://localhost:5173` | Comma-separated allowed frontend origin(s) |
 | `SERVER_PORT` | Optional | `8080` | Backend HTTP port |
 
-*(Alternatively, `backend/src/main/resources/application-local.yml` is listed in `.gitignore` if you prefer using a gitignored local Spring profile.)*
+Generate a random 256-bit `JWT_SECRET` locally:
+
+- **macOS / Linux (`bash` / `zsh`):** `openssl rand -base64 32`
+- **Windows (PowerShell):**
+  ```powershell
+  $bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes)
+  ```
+
+#### Alternative: Using `application-local.yml` (`local` Spring Profile)
+
+`backend/src/main/resources/application-local.yml` is listed in `.gitignore`. However, [application.yml](backend/src/main/resources/application.yml) does **not** activate the `local` profile by default—if you copy [application-example.yml](backend/src/main/resources/application-example.yml) to `backend/src/main/resources/application-local.yml` instead of exporting environment variables, you **must** activate the `local` profile when starting Spring Boot (see Step 4).
 
 #### Frontend Environment File
 
@@ -193,9 +252,11 @@ Default content in `frontend/.env.example`:
 VITE_API_BASE_URL=http://localhost:8080/api
 ```
 
+*(If `frontend/.env` is omitted, [frontend/src/lib/env.ts](frontend/src/lib/env.ts) falls back to `http://localhost:8080/api`.)*
+
 ---
 
-### 3. Backend Startup (`backend/`)
+### 4. Backend Startup (`backend/`)
 
 Export the required environment variables (replace placeholder values with your own local values), then start Spring Boot from inside **`backend/`**:
 
@@ -204,9 +265,9 @@ Export the required environment variables (replace placeholder values with your 
 ```bash
 # Run inside backend/
 export DB_URL="jdbc:postgresql://localhost:5432/workly"
-export DB_USERNAME="<your_postgres_user>"
+export DB_USERNAME="workly_app"
 export DB_PASSWORD="<your_postgres_password>"
-export JWT_SECRET="<replace-with-random-secret-at-least-32-chars>"
+export JWT_SECRET="<replace-with-random-secret-at-least-32-bytes>"
 export COOKIE_SECURE="false"
 export CORS_ALLOWED_ORIGINS="http://localhost:5173"
 
@@ -218,27 +279,40 @@ mvn spring-boot:run
 ```powershell
 # Run inside backend/
 $env:DB_URL = "jdbc:postgresql://localhost:5432/workly"
-$env:DB_USERNAME = "<your_postgres_user>"
+$env:DB_USERNAME = "workly_app"
 $env:DB_PASSWORD = "<your_postgres_password>"
-$env:JWT_SECRET = "<replace-with-random-secret-at-least-32-chars>"
+$env:JWT_SECRET = "<replace-with-random-secret-at-least-32-bytes>"
 $env:COOKIE_SECURE = "false"
 $env:CORS_ALLOWED_ORIGINS = "http://localhost:5173"
 
 mvn spring-boot:run
 ```
 
-Or run the packaged JAR after building (`mvn package`):
+If you are using `backend/src/main/resources/application-local.yml` instead of shell environment variables, activate the `local` Spring profile:
 
 ```bash
-# Run inside backend/
+# macOS / Linux (inside backend/)
+SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+```
+
+```powershell
+# Windows PowerShell (inside backend/)
+$env:SPRING_PROFILES_ACTIVE = "local"
+mvn spring-boot:run
+```
+
+Or run the packaged JAR after building (`mvn package`)—ensure the backend environment variables above are set in the same terminal session (or pass `--spring.profiles.active=local` when using `application-local.yml`):
+
+```bash
+# Run inside backend/ (with env vars set in this shell)
 java -jar target/workly-backend-0.0.1-SNAPSHOT.jar
 ```
 
 ---
 
-### 4. Frontend Startup (`frontend/`)
+### 5. Frontend Startup (`frontend/`)
 
-Open a second terminal inside **`frontend/`**, install dependencies, and start the Vite dev server:
+Open a **second terminal** inside **`frontend/`** (keep the backend running in the first terminal), install dependencies, and start the Vite dev server:
 
 ```bash
 # Run inside frontend/
@@ -283,8 +357,29 @@ mvn package         # Runs tests and builds target/workly-backend-0.0.1-SNAPSHOT
 npm run typecheck   # TypeScript strict check (tsc -b)
 npm run lint        # ESLint check across the frontend
 npm run build       # TypeScript build + Vite production bundle in frontend/dist/
-npm run preview     # Serves the built production bundle locally for preview
+npm run preview     # Serves the built production bundle locally on http://localhost:4173
 ```
+
+> **Preview CORS note:** `vite preview` defaults to `http://localhost:4173` (only `vite` dev locks port `5173` in `frontend/vite.config.ts`). If testing the production preview against the local backend, include `http://localhost:4173` in `CORS_ALLOWED_ORIGINS` (for example `http://localhost:5173,http://localhost:4173`).
+
+---
+
+## Troubleshooting
+
+- **`JWT secret (workly.security.jwt.secret) must be configured` or `must be at least 256 bits (32 bytes)`**:
+  - `JWT_SECRET` is unset, blank, or shorter than 32 UTF-8 bytes. Export a 32+ byte secret in the same shell where you run `mvn spring-boot:run` or `java -jar`, or verify that the `local` profile is active if using `application-local.yml`.
+- **`application-local.yml` settings are ignored on startup**:
+  - Spring Boot does not load `application-local.yml` unless the `local` profile is enabled. Run with `SPRING_PROFILES_ACTIVE=local` (or `--spring.profiles.active=local` for `java -jar`).
+- **PostgreSQL `permission denied for schema public` when running `database/schema.sql`**:
+  - On PostgreSQL 15/16+, non-superuser roles cannot create tables in `public` unless they own the database or are granted schema privileges. Create the database with `OWNER workly_app` as shown in Step 2.
+- **Hibernate `Schema-validation: missing table` on startup**:
+  - `application.yml` enforces `ddl-auto: validate` and `spring.sql.init.mode: never`. Import `database/schema.sql` into the target database before starting the backend.
+- **Login returns `200 OK`, but subsequent requests return `401 Unauthorized` on `http://localhost`**:
+  - `COOKIE_SECURE` defaults to `true` in `application.yml`. Browsers will not send `Secure` cookies over plain HTTP (`http://localhost`), so set `COOKIE_SECURE=false` for local HTTP development.
+- **CORS error or `403` when running `npm run preview`**:
+  - `npm run preview` serves on `http://localhost:4173`, whereas default `CORS_ALLOWED_ORIGINS` only permits `http://localhost:5173`. Add `http://localhost:4173` to `CORS_ALLOWED_ORIGINS`.
+- **Port `5173` or `8080` already in use**:
+  - `frontend/vite.config.ts` sets `strictPort: true` on `5173`; stop the conflicting process before running `npm run dev`. For the backend, override `SERVER_PORT` (and update `VITE_API_BASE_URL` in `frontend/.env` to match).
 
 ---
 
@@ -311,7 +406,7 @@ npm run preview     # Serves the built production bundle locally for preview
 
 ## Additional Documentation
 
-Detailed design and engineering specifications are available in `docs/`:
+Detailed design and engineering specifications are available in `docs/` *(note: several phase-numbered specs retain their original pre-implementation header notes)*:
 - [docs/project-requirements.md](docs/project-requirements.md) & [docs/project-scope.md](docs/project-scope.md)
 - [docs/api-specification.md](docs/api-specification.md) & [docs/backend-architecture.md](docs/backend-architecture.md)
 - [docs/database-design.md](docs/database-design.md) & [docs/er-diagram.md](docs/er-diagram.md)
