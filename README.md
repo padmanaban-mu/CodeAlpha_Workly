@@ -4,7 +4,7 @@
 
 WORKLY is a full-stack collaborative project and task management web application built with **React**, **TypeScript**, **Tailwind CSS**, **Java 21**, **Spring Boot**, and **PostgreSQL 16**. It helps teams organize group projects, manage project membership securely, track tasks across a workflow board, monitor personal workloads, and collaborate through task comments.
 
-> **Status:** Complete local MVP verified end-to-end across automated backend tests, live PostgreSQL 16 integration, security audits, and multi-viewport browser QA. WORKLY is not deployed or hosted; it is configured for local execution.
+> **Status:** Complete local MVP verified end-to-end across automated backend tests, live PostgreSQL 16 integration, security audits, and multi-viewport browser QA.
 
 ---
 
