@@ -1,0 +1,15 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration
+
+workly:
+  security:
+    jwt:
+      secret: test-jwt-secret-key-for-automated-tests-only-256-bits-long
+      cookie-secure: false
+      cookie-same-site: Lax
+  cors:
+    allowed-origins: http://localhost:5173

@@ -1,0 +1,30 @@
+# Copy values into environment variables or an untracked application-local.yml.
+# Never commit real passwords or JWT secrets.
+
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/workly
+    username: workly_app
+    password: <replace-with-postgres-password>
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: never
+
+workly:
+  security:
+    jwt:
+      secret: <replace-with-256-bit-random-secret>
+      cookie-name: workly_token
+      expiration-seconds: 86400
+      # Set true in production HTTPS; false only for local HTTP development
+      cookie-secure: false
+      cookie-same-site: Lax
+  cors:
+    allowed-origins: http://localhost:5173

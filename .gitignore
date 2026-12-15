@@ -1,0 +1,29 @@
+# Build & dependency directories
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local environment & secret files
+.env
+.env.*
+!.env.example
+backend/src/main/resources/application-local.yml
+backend/src/main/resources/application-local.properties
+*.pem
+*.key
+*.p12
+
+# IDE & Editor files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
